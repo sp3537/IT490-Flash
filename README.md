@@ -46,3 +46,27 @@ Prod has a standby frontend that can take over if the main one goes down.
 - (add names) - RabbitMQ, DMZ, deployment
 - (add names) - database
 - (add names) - logging / QA
+
+## QA
+
+QA is basically a full copy of the whole system running on its own two VMs.
+
+- **frontend-qa** (100.76.124.36) - the website, same as Dev with HTTPS
+- **backend-qa** (100.99.240.22) - RabbitMQ, MySQL, the listener, and the collectors all on one VM
+
+I set up RabbitMQ on backend-qa the same way as Dev (same vhost, exchanges and queues) so nothing in the code had to change, the frontend just points at a different IP. The database uses the same schema from the database folder.
+
+The listener runs as a systemd service so it starts by itself when the VM boots and restarts if it crashes. If you want to see what it's doing run `sudo journalctl -u db-listener -f`.
+
+The price and news collectors run on cron, prices every 5 min and news every 30. You can check if they're working with `cat ~/prices.log`.
+
+For the firewall only SSH is open, and RabbitMQ only accepts connections from frontend-qa. MySQL isn't open at all since the listener is on the same machine.
+
+To try it out go to `https://100.76.124.36`, make an account and buy something.
+
+## Prod + standby
+
+- **frontend-prod** - 100.105.94.75
+- **frontend-prod-standby** - 100.75.150.86
+
+The standby has a script running as a service that checks Prod every 10 seconds. If Prod doesn't respond 3 times in a row the standby turns its own Apache on and takes over, and when Prod comes back it turns itself off again.
