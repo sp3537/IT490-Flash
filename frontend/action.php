@@ -55,6 +55,7 @@ switch ($type) {
 
 if ($data !== null) {
     $response = api($type, $data);
+    logEvent(isSuccess($response) ? "info" : "warning", $_SESSION["username"] . " " . $type . ": " . errMsg($response, "no message"));
     $_SESSION['flash'] = [
         'ok'  => isSuccess($response),
         'msg' => errMsg($response, isSuccess($response) ? 'Done.' : 'Request failed.'),

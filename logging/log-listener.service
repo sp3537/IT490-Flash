@@ -1,0 +1,12 @@
+[Unit]
+Description=CryptoFlash central log listener
+After=network-online.target rabbitmq-server.service
+
+[Service]
+EnvironmentFile=/etc/cryptoflash/log.env
+ExecStart=/usr/bin/python3 -u /opt/cryptoflash/log_listener.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

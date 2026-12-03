@@ -1,0 +1,12 @@
+[Unit]
+Description=CryptoFlash log shipper
+After=network-online.target tailscaled.service
+
+[Service]
+EnvironmentFile=/etc/cryptoflash/log.env
+ExecStart=/usr/bin/python3 -u /opt/cryptoflash/log_shipper.py $SOURCES
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -19,6 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit();
     }
     $msg = is_array($response) && isset($response['message']) ? $response['message'] : "Invalid username or password.";
+    logEvent("warning", "Failed login for user '" . $request["username"] . "' from " . $_SERVER["REMOTE_ADDR"]);
 }
 ?>
 <!DOCTYPE html>

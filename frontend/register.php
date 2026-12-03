@@ -17,6 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit();
     }
     $msg = is_array($response) && isset($response['message']) ? $response['message'] : "Registration failed.";
+    logEvent("warning", "Registration failed for '" . $request["username"] . "': " . $msg);
 }
 ?>
 <!DOCTYPE html>
