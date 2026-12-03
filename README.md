@@ -70,3 +70,13 @@ To try it out go to `https://100.76.124.36`, make an account and buy something.
 - **frontend-prod-standby** - 100.75.150.86
 
 The standby has a script running as a service that checks Prod every 10 seconds. If Prod doesn't respond 3 times in a row the standby turns its own Apache on and takes over, and when Prod comes back it turns itself off again.
+
+## Logging
+
+Every VM sends its logs through RabbitMQ to one central log on backend-qa, so you can see what the whole system is doing in one place instead of SSHing into each VM.
+
+- The website logs failed logins, failed registrations, trades, and when the backend isn't responding
+- `log_shipper.py` runs as a service on each VM and forwards that VM's own logs (Apache errors on the frontend, the db listener, RabbitMQ and the collectors on the backend)
+- `log_listener.py` runs on backend-qa and writes everything to `/var/log/cryptoflash/central.log`
+
+To watch it live: `sudo tail -f /var/log/cryptoflash/central.log`
