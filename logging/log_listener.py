@@ -1,5 +1,6 @@
 import os
 import json
+import socket
 import time
 from datetime import datetime
 
@@ -11,7 +12,7 @@ RABBITMQ_PASSWORD = os.environ.get("RABBITMQ_PASSWORD", "CHANGE_ME")
 RABBITMQ_VHOST = os.environ.get("RABBITMQ_VHOST", "shlok")
 
 EXCHANGE = "logExchange"
-QUEUE = "logQueue"
+QUEUE = os.environ.get("LOG_QUEUE", "logQueue." + socket.gethostname())
 LOG_FILE = os.environ.get("LOG_FILE", "/var/log/cryptoflash/central.log")
 
 
