@@ -1,0 +1,10 @@
+[Unit]
+Description=CryptoFlash standby watcher
+After=network-online.target tailscaled.service
+
+[Service]
+ExecStart=/usr/local/bin/standby-watch.sh
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

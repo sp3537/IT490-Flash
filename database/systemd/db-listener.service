@@ -1,0 +1,11 @@
+[Unit]
+Description=CryptoFlash database listener
+After=network-online.target rabbitmq-server.service mysql.service
+
+[Service]
+ExecStart=/usr/bin/python3 -u /opt/cryptoflash/db_listener.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
