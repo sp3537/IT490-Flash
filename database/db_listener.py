@@ -1,3 +1,4 @@
+import os
 import json
 import time
 import uuid
@@ -9,25 +10,26 @@ import bcrypt
 import pika
 import mysql.connector
 
-RABBITMQ_HOST = "100.113.206.1"
-RABBITMQ_PORT = 5672
-RABBITMQ_USER = "dkr"
-RABBITMQ_PASSWORD = "CHANGE_ME"
-RABBITMQ_VHOST = "shlok"
-AUTH_QUEUE = "authQueue"
-MARKET_QUEUE = "marketDataQueue"
+RABBITMQ_HOST = os.environ["RABBITMQ_HOST"]
+RABBITMQ_PORT = int(os.getenv("RABBITMQ_PORT", "5672"))
+RABBITMQ_USER = os.environ["RABBITMQ_USER"]
+RABBITMQ_PASSWORD = os.environ["RABBITMQ_PASSWORD"]
+RABBITMQ_VHOST = os.environ["RABBITMQ_VHOST"]
 
-DB_HOST = "localhost"
-DB_USER = "it490"
-DB_PASSWORD = "CHANGE_ME"
-DB_NAME = "it490"
+AUTH_QUEUE = os.getenv("AUTH_QUEUE", "authQueue")
+MARKET_QUEUE = os.getenv("MARKET_QUEUE", "marketDataQueue")
+
+DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_USER = os.getenv("DB_USER", "it490")
+DB_PASSWORD = os.environ["DB_PASSWORD"]
+DB_NAME = os.getenv("DB_NAME", "it490")
 
 STARTING_CASH = Decimal("10000.00")
 
-SMTP_HOST = "smtp.gmail.com"
-SMTP_PORT = 587
-SMTP_USER = ""
-SMTP_PASSWORD = ""
+SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
+SMTP_USER = os.getenv("SMTP_USER", "")
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 
 
 def connect_db():

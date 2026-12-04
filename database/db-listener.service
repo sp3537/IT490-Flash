@@ -1,0 +1,18 @@
+[Unit]
+Description=CryptoFlash Database Listener
+After=network-online.target mysql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cryptoflash
+WorkingDirectory=/opt/IT490-Flash/database
+EnvironmentFile=/etc/cryptoflash/database.env
+ExecStart=/opt/IT490-Flash/venv/bin/python -u /opt/IT490-Flash/database/db_listener.py
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
