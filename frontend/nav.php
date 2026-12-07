@@ -1,6 +1,6 @@
 <?php $current = basename($_SERVER['PHP_SELF']); ?>
 <div class="nav">
-  <a class="brand" href="home.php">CryptoFlash</a>
+  <a class="brand" href="home.php">CryptoFlash <small style='color:#aab;font-size:12px;font-weight:normal'>v<?php echo htmlspecialchars(trim(@file_get_contents(__DIR__ . '/VERSION') ?: 'dev')); ?></small></a>
   <div class="links">
     <?php
     $pages = [
