@@ -589,6 +589,258 @@ def store_news(data, cursor):
 
 
 
+def get_trade_history(data, cursor, user_id):
+    coin = data.get("coin", "")
+    side = data.get("side", "")
+
+    sql = """
+        SELECT t.created_at, t.side, t.coin_id, c.symbol, c.price AS current_price,
+               t.amount, t.price, t.total
+        FROM trades t
+        LEFT JOIN coins c ON c.coin_id = t.coin_id
+        WHERE t.user_id = %s
+    """
+    values = [user_id]
+
+    if coin != "":
+        sql = sql + " AND t.coin_id = %s"
+        values.append(coin)
+
+    if side == "buy" or side == "sell":
+        sql = sql + " AND t.side = %s"
+        values.append(side)
+
+    sql = sql + " ORDER BY t.created_at DESC"
+    cursor.execute(sql, values)
+    rows = cursor.fetchall()
+
+    trades = []
+    total_bought = 0
+    total_sold = 0
+
+    for row in rows:
+        symbol = row["symbol"]
+        if symbol is None:
+            symbol = row["coin_id"]
+
+        price_now = row["current_price"]
+        if price_now is None:
+            price_now = row["price"]
+
+        value_now = row["amount"] * price_now
+
+        if row["side"] == "buy":
+            change = value_now - row["total"]
+            total_bought = total_bought + row["total"]
+        else:
+            change = row["total"] - value_now
+            total_sold = total_sold + row["total"]
+
+        trade = {
+            "time": row["created_at"].strftime("%Y-%m-%d %H:%M"),
+            "side": row["side"],
+            "coin_id": row["coin_id"],
+            "symbol": symbol,
+            "amount": row["amount"],
+            "price": row["price"],
+            "total": row["total"],
+            "price_now": price_now,
+            "change": change
+        }
+        trades.append(trade)
+
+    cursor.execute("SELECT DISTINCT coin_id FROM trades WHERE user_id = %s ORDER BY coin_id", (user_id,))
+    coins = []
+    for row in cursor.fetchall():
+        coins.append(row["coin_id"])
+
+    return {
+        "success": True,
+        "message": "OK",
+        "trades": trades,
+        "coins": coins,
+        "count": len(trades),
+        "total_bought": total_bought,
+        "total_sold": total_sold
+    }
+
+
+def by_total_value(entry):
+    return entry["total_value"]
+
+
+def get_leaderboard(data, cursor, user_id):
+    cursor.execute("SELECT u.id, u.username, w.cash FROM users u JOIN wallets w ON w.user_id = u.id")
+    users = cursor.fetchall()
+
+    board = []
+    for u in users:
+        cursor.execute(
+            "SELECT h.amount, c.price FROM holdings h JOIN coins c ON c.coin_id = h.coin_id WHERE h.user_id = %s",
+            (u["id"],)
+        )
+        coins_value = 0
+        for h in cursor.fetchall():
+            coins_value = coins_value + h["amount"] * h["price"]
+
+        total = u["cash"] + coins_value
+        profit = total - STARTING_CASH
+
+        entry = {
+            "username": u["username"],
+            "total_value": round(total, 2),
+            "profit": round(profit, 2),
+            "me": u["id"] == user_id
+        }
+        board.append(entry)
+
+    board.sort(key=by_total_value, reverse=True)
+
+    rank = 1
+    my_rank = 0
+    my_value = 0
+    for entry in board:
+        entry["rank"] = rank
+        if entry["me"]:
+            my_rank = rank
+            my_value = entry["total_value"]
+        rank = rank + 1
+
+    return {
+        "success": True,
+        "message": "OK",
+        "leaders": board[:10],
+        "my_rank": my_rank,
+        "my_value": my_value,
+        "players": len(board)
+    }
+
+
+def get_posts(data, cursor, user_id):
+    cursor.execute(
+        """
+        SELECT p.id, p.title, p.created_at, u.username,
+               (SELECT COUNT(*) FROM replies r WHERE r.post_id = p.id) AS reply_count
+        FROM posts p
+        JOIN users u ON u.id = p.user_id
+        ORDER BY p.created_at DESC
+        LIMIT 50
+        """
+    )
+    posts = []
+    for row in cursor.fetchall():
+        post = {
+            "id": row["id"],
+            "title": row["title"],
+            "username": row["username"],
+            "time": row["created_at"].strftime("%Y-%m-%d %H:%M"),
+            "replies": row["reply_count"]
+        }
+        posts.append(post)
+
+    return {"success": True, "message": "OK", "posts": posts}
+
+
+def get_post(data, cursor, user_id):
+    post_id = data.get("post_id")
+
+    cursor.execute(
+        """
+        SELECT p.id, p.user_id, p.title, p.body, p.created_at, u.username
+        FROM posts p
+        JOIN users u ON u.id = p.user_id
+        WHERE p.id = %s
+        """,
+        (post_id,)
+    )
+    row = cursor.fetchone()
+    if row is None:
+        return fail("Post not found")
+
+    post = {
+        "id": row["id"],
+        "title": row["title"],
+        "body": row["body"],
+        "username": row["username"],
+        "time": row["created_at"].strftime("%Y-%m-%d %H:%M"),
+        "mine": row["user_id"] == user_id
+    }
+
+    cursor.execute(
+        """
+        SELECT r.body, r.created_at, u.username
+        FROM replies r
+        JOIN users u ON u.id = r.user_id
+        WHERE r.post_id = %s
+        ORDER BY r.created_at ASC
+        """,
+        (post_id,)
+    )
+    replies = []
+    for r in cursor.fetchall():
+        reply = {
+            "body": r["body"],
+            "username": r["username"],
+            "time": r["created_at"].strftime("%Y-%m-%d %H:%M")
+        }
+        replies.append(reply)
+
+    return {"success": True, "message": "OK", "post": post, "replies": replies}
+
+
+def add_post(data, cursor, user_id):
+    title = (data.get("title") or "").strip()
+    body = (data.get("body") or "").strip()
+
+    if title == "" or body == "":
+        return fail("Your post needs a title and a message")
+    if len(title) > 150:
+        return fail("Title is too long (150 characters max)")
+    if len(body) > 5000:
+        return fail("Message is too long (5000 characters max)")
+
+    cursor.execute(
+        "INSERT INTO posts (user_id, title, body) VALUES (%s, %s, %s)",
+        (user_id, title, body)
+    )
+    return {"success": True, "message": "Post created", "post_id": cursor.lastrowid}
+
+
+def add_reply(data, cursor, user_id):
+    post_id = data.get("post_id")
+    body = (data.get("body") or "").strip()
+
+    if body == "":
+        return fail("Your reply can't be empty")
+    if len(body) > 5000:
+        return fail("Reply is too long (5000 characters max)")
+
+    cursor.execute("SELECT id FROM posts WHERE id = %s", (post_id,))
+    if cursor.fetchone() is None:
+        return fail("Post not found")
+
+    cursor.execute(
+        "INSERT INTO replies (post_id, user_id, body) VALUES (%s, %s, %s)",
+        (post_id, user_id, body)
+    )
+    return {"success": True, "message": "Reply added"}
+
+
+def delete_post(data, cursor, user_id):
+    post_id = data.get("post_id")
+
+    cursor.execute("SELECT user_id FROM posts WHERE id = %s", (post_id,))
+    row = cursor.fetchone()
+    if row is None:
+        return fail("Post not found")
+    if row["user_id"] != user_id:
+        return fail("You can only delete your own posts")
+
+    cursor.execute("DELETE FROM replies WHERE post_id = %s", (post_id,))
+    cursor.execute("DELETE FROM posts WHERE id = %s", (post_id,))
+    return {"success": True, "message": "Post deleted"}
+
+
 USER_ACTIONS = {
     "get_market": get_market,
     "get_coin": get_coin,
@@ -596,6 +848,13 @@ USER_ACTIONS = {
     "sell": sell,
     "get_portfolio": get_portfolio,
     "get_trades": get_trades,
+    "get_trade_history": get_trade_history,
+    "get_leaderboard": get_leaderboard,
+    "get_posts": get_posts,
+    "get_post": get_post,
+    "add_post": add_post,
+    "add_reply": add_reply,
+    "delete_post": delete_post,
     "get_watchlist": get_watchlist,
     "add_watchlist": add_watchlist,
     "remove_watchlist": remove_watchlist,
